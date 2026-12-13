@@ -1,0 +1,490 @@
+openapi: 3.0.0
+info:
+  title: Окошко API
+  version: 0.0.0
+tags:
+  - name: Health
+  - name: Booking
+  - name: Manage
+paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: The server cannot find the requested resource.
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailure'
+        '415':
+          description: Client error
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailure'
+      tags:
+        - Booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBooking'
+  /api/health:
+    get:
+      operationId: checkHealth
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      tags:
+        - Health
+  /api/meeting-types/{meetingTypeId}/slots:
+    get:
+      operationId: getSlots
+      description: 14 календарных дней по возрастанию, начиная с завтра по Europe/Moscow.
+      parameters:
+        - name: meetingTypeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SlotDay'
+        '404':
+          description: The server cannot find the requested resource.
+      tags:
+        - Booking
+  /api/{slug}:
+    get:
+      operationId: getBookingPage
+      description: Сегменты health и bookings зарезервированы для API.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '404':
+          description: The server cannot find the requested resource.
+      tags:
+        - Booking
+  /api/{slug}/manage/available-durations:
+    put:
+      operationId: Manage_updateAvailableDurations
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: There is no content to send for this request, but the headers may be useful.
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Access is unauthorized.
+        '404':
+          description: The server cannot find the requested resource.
+        '415':
+          description: Client error
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailure'
+      tags:
+        - Manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailableDurations'
+      security:
+        - ApiKeyAuth: []
+  /api/{slug}/manage/bookings:
+    get:
+      operationId: Manage_listBookings
+      description: Предстоящие встречи всех типов, отсортированные по началу.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingBooking'
+        '401':
+          description: Access is unauthorized.
+        '404':
+          description: The server cannot find the requested resource.
+      tags:
+        - Manage
+      security:
+        - ApiKeyAuth: []
+  /api/{slug}/manage/meeting-types:
+    get:
+      operationId: Manage_listMeetingTypes
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeList'
+        '401':
+          description: Access is unauthorized.
+        '404':
+          description: The server cannot find the requested resource.
+      tags:
+        - Manage
+      security:
+        - ApiKeyAuth: []
+    post:
+      operationId: Manage_createMeetingType
+      description: При создании выберите длительность из текущего списка availableDurations.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Access is unauthorized.
+        '404':
+          description: The server cannot find the requested resource.
+        '415':
+          description: Client error
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailure'
+      tags:
+        - Manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMeetingType'
+      security:
+        - ApiKeyAuth: []
+  /api/{slug}/manage/session:
+    post:
+      operationId: Manage_signIn
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+          headers:
+            Set-Cookie:
+              required: true
+              schema:
+                type: string
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            text/plain:
+              schema:
+                type: string
+        '401':
+          description: Access is unauthorized.
+        '404':
+          description: The server cannot find the requested resource.
+        '415':
+          description: Client error
+          content:
+            text/plain:
+              schema:
+                type: string
+        '422':
+          description: Client error
+          content:
+            text/plain:
+              schema:
+                type: string
+      tags:
+        - Manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerLogin'
+      security:
+        - {}
+components:
+  schemas:
+    AvailableDurations:
+      type: object
+      required:
+        - availableDurations
+      properties:
+        availableDurations:
+          type: array
+          items:
+            type: integer
+            format: int32
+            minimum: 15
+            maximum: 720
+            multipleOf: 15
+          minItems: 1
+          description: 'Значения без повторов. Начальный список: 15, 30, 45 и 60 минут.'
+    BookingPage:
+      type: object
+      required:
+        - owner
+        - meetingTypes
+      properties:
+        owner:
+          $ref: '#/components/schemas/OwnerProfile'
+        meetingTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingType'
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    MeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - durationMinutes
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 15
+          maximum: 720
+          multipleOf: 15
+    MeetingTypeList:
+      type: object
+      required:
+        - meetingTypes
+      properties:
+        meetingTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MeetingType'
+      allOf:
+        - $ref: '#/components/schemas/AvailableDurations'
+    NewBooking:
+      type: object
+      required:
+        - meetingTypeId
+        - startsAt
+        - name
+        - email
+      properties:
+        meetingTypeId:
+          type: string
+          minLength: 1
+        startsAt:
+          type: string
+          description: Выбранное начало встречи в формате RFC 3339 из выдачи слотов.
+        name:
+          type: string
+          description: После обрезки пробелов по краям должно остаться от 1 до 100 символов.
+        email:
+          type: string
+          description: Обязательный адрес электронной почты до 254 символов после обрезки пробелов по краям.
+    NewMeetingType:
+      type: object
+      required:
+        - title
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          description: После обрезки пробелов по краям должно остаться от 1 до 100 символов.
+        description:
+          type: string
+          description: До 1000 символов после обрезки пробелов по краям. Пустое описание опускается.
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 15
+          maximum: 720
+          multipleOf: 15
+    OwnerLogin:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+          format: password
+    OwnerProfile:
+      type: object
+      required:
+        - displayName
+        - initials
+      properties:
+        displayName:
+          type: string
+        initials:
+          type: string
+        bio:
+          type: string
+    SlotDay:
+      type: object
+      required:
+        - date
+        - starts
+      properties:
+        date:
+          type: string
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
+        starts:
+          type: array
+          items:
+            type: string
+          description: Свободные старты по возрастанию в RFC 3339 со смещением Москвы. В день без слотов массив пуст.
+    UpcomingBooking:
+      type: object
+      required:
+        - id
+        - meetingTypeTitle
+        - startsAt
+        - name
+        - email
+      properties:
+        id:
+          type: string
+        meetingTypeTitle:
+          type: string
+        startsAt:
+          type: string
+          description: Начало встречи в формате RFC 3339 со смещением Москвы.
+        name:
+          type: string
+        email:
+          type: string
+    ValidationFailure:
+      type: object
+      required:
+        - errors
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: cookie
+      name: okoshko_owner
+servers:
+  - url: http://localhost:3000
+    description: Локальная разработка
+    variables: {}
