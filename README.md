@@ -260,11 +260,14 @@ mise run build     # Сборка сервера и фронтенда
 
 ```text
 /oc explain this issue
+/oc Запусти скилл triage для этого issue
 /oc Прочитай docs/agents/ и AGENTS.md. Назови репозиторий трекера, доступные скиллы и команду всех проверок.
 /opencode Запусти скилл to-spec по обсуждению этой задачи.
 ```
 
-Скиллы `to-spec`, `to-tickets` и `implement-spec` лежат в [.agents/skills](.agents/skills) вместе с `tdd`, `code-review` и `codebase-design`. Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills), версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE). В Actions `implement-spec` работает в одной ветке.
+При первом вызове `triage` агент изучит задачу и предложит категорию и статус. Чтобы подтвердить решение или ответить на вопросы, оставьте новый комментарий с командой `/oc`. Для уточнения требований `triage` использует `grilling` и `domain-modeling`.
+
+Скиллы `triage`, `to-spec`, `to-tickets` и `implement-spec` лежат в [.agents/skills](.agents/skills) вместе с `tdd`, `code-review` и `codebase-design`. Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills), версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE). В Actions `implement-spec` работает в одной ветке.
 
 Для подключения установите [OpenCode GitHub App](https://github.com/apps/opencode-agent) на этот репозиторий. Создайте API-ключ в [OpenCode Console](https://opencode.ai/console) в рабочем пространстве с балансом и сохраните его в [Actions secrets](https://github.com/kiriyk/ai-for-developers-project-387/settings/secrets/actions) под именем `OPENCODE_API_KEY`. Модель `opencode/gpt-6-luna` расходует средства этого пространства. Для git и ответов CLI получает токен приложения через OIDC, а для работы с задачами через `gh` использует встроенный `GITHUB_TOKEN`.
 
