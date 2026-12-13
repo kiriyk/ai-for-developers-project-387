@@ -11,6 +11,11 @@ if [[ ! $tag =~ $tag_pattern ]]; then
   exit 1
 fi
 
+if ! printf '%s\n' v1.1.1 "$tag" | sort -VC; then
+  echo "Demo deployments from this repository require v1.1.1 or later" >&2
+  exit 1
+fi
+
 gh release view "$tag" --json tagName,isDraft,isPrerelease,publishedAt |
   jq -e --arg tag "$tag" '.tagName == $tag and ((.isDraft or .isPrerelease) | not) and .publishedAt != null' >/dev/null
 
