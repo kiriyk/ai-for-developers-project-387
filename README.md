@@ -254,8 +254,6 @@ mise run build     # Сборка сервера и фронтенда
 
 ## Релизы
 
-Релизы и выкладка существующего демо выполняются из [репозитория первого проекта](https://github.com/kiriyk/ai-for-developers-project-386).
-
 После обновления `main` workflow Release Please открывает или обновляет
 release PR по Conventional Commits. GitHub Actions нужна настройка
 **Allow GitHub Actions to create and approve pull requests** в репозитории.
@@ -273,6 +271,8 @@ Axum обслуживает API и собранный React. Caddy приним�
 `okoshko-hexlet.duckdns.org` и передаёт запросы на `127.0.0.1:8092`.
 
 ### Обновление по релизу
+
+Выкладка демо выполняется из [репозитория первого проекта](https://github.com/kiriyk/ai-for-developers-project-386).
 
 После публикации релиза Actions ждёт успешный `Checks` для коммита тега,
 собирает `ghcr.io/kiriyk/okoshko:<тег>` и передаёт серверу digest образа.
