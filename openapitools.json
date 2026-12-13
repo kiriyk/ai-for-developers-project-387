@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/@openapitools/openapi-generator-cli/config.schema.json",
+  "generator-cli": {
+    "version": "7.28.0",
+    "repository": {
+      "downloadUrl": "https://repo.maven.apache.org/maven2/${groupId}/${artifactId}/${versionName}/${artifactId}-${versionName}.jar"
+    }
+  }
+}
