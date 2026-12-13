@@ -252,6 +252,24 @@ mise run build     # Сборка сервера и фронтенда
 `frontend/src/api/generated/` создаются командой `mise run generate`
 и исключены из Git. Бизнес-эндпоинты добавляются через TypeSpec-контракт.
 
+## OpenCode в GitHub
+
+[Воркфлоу OpenCode](.github/workflows/opencode.yml) отвечает на вопросы, публикует спецификации и задачи в [GitHub Issues](https://github.com/kiriyk/ai-for-developers-project-387/issues) и по просьбе меняет код. Ответ появится в обсуждении. Изменения из issue попадут в новый PR, из PR — в его ветку. Логи доступны в [Actions → OpenCode](https://github.com/kiriyk/ai-for-developers-project-387/actions/workflows/opencode.yml).
+
+Начните новый комментарий с `/oc` или `/opencode` (mentions). Подойдут обсуждение issue или PR (`issue_comment`) и комментарий к строке diff (`pull_request_review_comment`). Обрабатываются только события `created` от пользователей с правом записи. Боты, правки комментариев и PR из форков пропускаются.
+
+```text
+/oc explain this issue
+/oc Прочитай docs/agents/ и AGENTS.md. Назови репозиторий трекера, доступные скиллы и команду всех проверок.
+/opencode Запусти скилл to-spec по обсуждению этой задачи.
+```
+
+Скиллы `to-spec`, `to-tickets` и `implement-spec` лежат в [.agents/skills](.agents/skills) вместе с `tdd`, `code-review` и `codebase-design`. Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills), версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE). В Actions `implement-spec` работает в одной ветке.
+
+Для подключения установите [OpenCode GitHub App](https://github.com/apps/opencode-agent) на этот репозиторий. Создайте API-ключ в [OpenCode Console](https://opencode.ai/console) в рабочем пространстве с балансом и сохраните его в [Actions secrets](https://github.com/kiriyk/ai-for-developers-project-387/settings/secrets/actions) под именем `OPENCODE_API_KEY`. Модель `opencode/gpt-6-luna` расходует средства этого пространства. Для git и ответов CLI получает токен приложения через OIDC, а для работы с задачами через `gh` использует встроенный `GITHUB_TOKEN`.
+
+Воркфлоу запускает `opencode github run` напрямую из CLI 1.19.6 с проверкой SHA-256. Проверка доступа ограничена двумя минутами, работа агента — 30 минутами. Для одного номера issue или PR одновременно работает один агент. Остановить запуск можно в Actions через **Cancel workflow**, отключить новые — через **Disable workflow**.
+
 ## Релизы
 
 После обновления `main` workflow Release Please открывает или обновляет
