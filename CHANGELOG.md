@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/kiriyk/ai-for-developers-project-387/compare/v1.0.0...v1.1.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ci:** deploy demo from project 387 ([86296b5](https://github.com/kiriyk/ai-for-developers-project-387/commit/86296b528796a262d07fb1f292b05267488b5a5d))
+
 ## 1.0.0 (2026-12-13)
 
 
