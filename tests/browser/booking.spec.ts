@@ -2,12 +2,43 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { ownerPassword } from '../../playwright.config'
 
-async function createMeetingType(owner: Page, title: string, durationMinutes: string) {
+async function signInOwner(owner: Page, app: string) {
+  await owner.goto(`${app}/kiriyk/manage`)
+  await owner.getByLabel('Пароль').fill(ownerPassword)
+  await owner.getByRole('button', { name: 'Войти' }).click()
+}
+
+async function createMeetingType(
+  owner: Page,
+  title: string,
+  durationMinutes: string,
+  description?: string,
+) {
   await owner.getByRole('button', { name: 'Создать тип встречи' }).click()
   await owner.getByLabel('Название').fill(title)
+  if (description !== undefined) {
+    await owner.getByLabel('Описание').fill(description)
+  }
   await owner.getByLabel('Длительность').selectOption(durationMinutes)
   await owner.getByRole('button', { name: 'Сохранить' }).click()
   await expect(owner.getByRole('heading', { name: title })).toBeVisible()
+}
+
+function unfoldIcs(ics: string) {
+  return ics.replace(/\r\n[ \t]/g, '')
+}
+
+function decodeIcsText(value: string) {
+  return value.replace(/\\([\\,;nN])/g, (_, character: string) =>
+    character === 'n' || character === 'N' ? '\n' : character,
+  )
+}
+
+function toIcsUtc(date: Date) {
+  return date
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z')
 }
 
 async function selectMeetingType(guest: Page, title: string) {
@@ -39,9 +70,7 @@ test('гость подтверждает встречу и выбирает н�
   browser,
 }) => {
   const app = `http://127.0.0.1:${process.env.OKOSHKO_TEST_PORT}`
-  await owner.goto(`${app}/kiriyk/manage`)
-  await owner.getByLabel('Пароль').fill(ownerPassword)
-  await owner.getByRole('button', { name: 'Войти' }).click()
+  await signInOwner(owner, app)
   await owner.getByRole('button', { name: 'Настроить длительности' }).click()
   await owner.getByRole('button', { name: 'Добавить длительность' }).click()
   await owner.getByRole('spinbutton', { name: 'Длительность 5, мин' }).fill('720')
@@ -104,10 +133,10 @@ test('гость подтверждает встречу и выбирает н�
       const ics = await readFile(await download.path(), 'utf8')
       expect(ics.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
       expect(ics).toContain('SUMMARY:Короткая встреча')
+      expect(ics).not.toMatch(/^DESCRIPTION[:;]/m)
 
       const expectedStart = new Date(bookingStarts[0])
       const expectedEnd = new Date(expectedStart.getTime() + 30 * 60 * 1000)
-      const toIcsUtc = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('.000Z', 'Z')
       expect(
         new Intl.DateTimeFormat('en-GB', {
           timeZone: 'Europe/Moscow',
@@ -157,5 +186,92 @@ test('гость подтверждает встречу и выбирает н�
     await expect(bookings.nth(1)).toContainText('second@example.com')
   } finally {
     await Promise.all([guest.close(), otherGuest.close()])
+  }
+})
+
+test('гость скачивает .ics с описанием типа встречи', async ({ page: owner, browser }) => {
+  const app = `http://127.0.0.1:${process.env.OKOSHKO_TEST_PORT}`
+  const description =
+    'Подготовка к встрече\nОбсудим планы, задачи; файлы\\пример и длинный список вопросов для следующей встречи'
+  const escapedDescription =
+    'Подготовка к встрече\\nОбсудим планы\\, задачи\\; файлы\\\\пример и длинный список вопросов для следующей встречи'
+
+  await signInOwner(owner, app)
+  await createMeetingType(owner, 'Встреча с описанием', '30', description)
+
+  const guest = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  try {
+    await guest.goto(`${app}/kiriyk`)
+    const bookingStarts: string[] = []
+    guest.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/bookings' && request.method() === 'POST') {
+        bookingStarts.push((request.postDataJSON() as { startsAt: string }).startsAt)
+      }
+    })
+    await selectMeetingType(guest, 'Встреча с описанием')
+    const days = guest.getByRole('button', { name: /есть свободное время/ })
+    await expect(days).toHaveCount(14)
+    await days.nth(2).click()
+    await guest.getByRole('button', { name: '10:00', exact: true }).click()
+    await enterContact(guest, 'Третий Гость', 'third@example.com')
+
+    expect((await submitBooking(guest)).status()).toBe(201)
+    await expect(guest.getByRole('heading', { name: 'Вы записаны' })).toBeVisible()
+    expect(bookingStarts).toHaveLength(1)
+
+    const [download] = await Promise.all([
+      guest.waitForEvent('download'),
+      guest.getByRole('button', { name: 'Добавить в календарь' }).click(),
+    ])
+    const ics = await readFile(await download.path(), 'utf8')
+    expect(ics).toContain('SUMMARY:Встреча с описанием')
+    const expectedStart = new Date(bookingStarts[0])
+    const expectedEnd = new Date(expectedStart.getTime() + 30 * 60 * 1000)
+    expect(ics).toContain(`DTSTART:${toIcsUtc(expectedStart)}`)
+    expect(ics).toContain(`DTEND:${toIcsUtc(expectedEnd)}`)
+    const unfolded = unfoldIcs(ics)
+    expect(unfolded.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
+    const descriptions = unfolded.split('\r\n').filter((line) => line.startsWith('DESCRIPTION:'))
+    expect(descriptions).toHaveLength(1)
+    expect(ics).toContain('\r\n ')
+    expect(descriptions[0]).toBe(`DESCRIPTION:${escapedDescription}`)
+    expect(decodeIcsText(descriptions[0].slice('DESCRIPTION:'.length))).toBe(description)
+    expect(bookingStarts).toHaveLength(1)
+  } finally {
+    await guest.close()
+  }
+})
+
+test('гость скачивает .ics без DESCRIPTION для описания из пробелов', async ({
+  page: owner,
+  browser,
+}) => {
+  const app = `http://127.0.0.1:${process.env.OKOSHKO_TEST_PORT}`
+  await signInOwner(owner, app)
+  await createMeetingType(owner, 'Встреча с пробелами', '30', '   ')
+
+  const guest = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  try {
+    await guest.goto(`${app}/kiriyk`)
+    await selectMeetingType(guest, 'Встреча с пробелами')
+    const days = guest.getByRole('button', { name: /есть свободное время/ })
+    await expect(days).toHaveCount(14)
+    await days.nth(2).click()
+    await guest.getByRole('button', { name: '11:00', exact: true }).click()
+    await enterContact(guest, 'Четвёртый Гость', 'fourth@example.com')
+
+    expect((await submitBooking(guest)).status()).toBe(201)
+    await expect(guest.getByRole('heading', { name: 'Вы записаны' })).toBeVisible()
+
+    const [download] = await Promise.all([
+      guest.waitForEvent('download'),
+      guest.getByRole('button', { name: 'Добавить в календарь' }).click(),
+    ])
+    const ics = await readFile(await download.path(), 'utf8')
+    expect(ics.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
+    expect(ics).toContain('SUMMARY:Встреча с пробелами')
+    expect(ics).not.toMatch(/^DESCRIPTION(?:[;:]|$)/m)
+  } finally {
+    await guest.close()
   }
 })
