@@ -269,7 +269,7 @@ mise run build     # Сборка сервера и фронтенда
 
 ### Автотриаж новых Issues
 
-Workflow `docs/issue-triage.yml` подготовлен для переноса в `.github/workflows/issue-triage.yml`. Он запускается только при `issues: opened`. Первый job пропускает Issue до вызова OpenCode, если при создании у него уже есть `ready-for-agent` или `ready-for-human`.
+Workflow `.github/workflows/issue-triage.yml` запускается только при `issues: opened`. Первый job пропускает Issue до вызова OpenCode, если при создании у него уже есть `ready-for-agent` или `ready-for-human`.
 
 Для остальных Issues OpenCode выбирает одну метку из списка `docs/agents/triage-labels.md`, используя заголовок и текст обращения только как данные классификации. Ответ сверяется с фиксированным allowlist до публикации. Workflow по умолчанию не имеет разрешений; job классификации не получает прав GitHub, а единственный `issues: write` выдан job, который добавляет валидированную метку к исходному Issue. Он не меняет текст или состояние задачи и не обращается к другим Issues.
 
