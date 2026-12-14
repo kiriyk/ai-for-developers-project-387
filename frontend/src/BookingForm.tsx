@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { booking, hasStatus, readFieldErrors } from './api/client'
-import type { MeetingType } from './api/generated'
+import { downloadCalendarEvent } from './calendarEvent'
+import type { ConfirmedBooking } from './calendarEvent'
 import { meetingDate, meetingTime } from './meetingTime'
 
 export type GuestContact = { name: string; email: string }
 
-type BookingDetails = { meeting: MeetingType; startsAt: string }
-
-type Props = BookingDetails & {
+type Props = ConfirmedBooking & {
   contact: GuestContact
   pending: boolean
   onPendingChange: (pending: boolean) => void
@@ -29,7 +28,7 @@ const emailErrors: Record<string, string> = {
   invalid_format: 'Проверьте формат email.',
 }
 
-function BookingSummary({ meeting, startsAt }: BookingDetails) {
+function BookingSummary({ meeting, startsAt }: ConfirmedBooking) {
   const start = new Date(startsAt)
   return (
     <p className="muted">
@@ -166,7 +165,7 @@ export function BookingForm({
   )
 }
 
-export function BookingConfirmation({ meeting, startsAt }: BookingDetails) {
+export function BookingConfirmation({ meeting, startsAt }: ConfirmedBooking) {
   const heading = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -179,6 +178,13 @@ export function BookingConfirmation({ meeting, startsAt }: BookingDetails) {
         Вы записаны
       </h2>
       <BookingSummary meeting={meeting} startsAt={startsAt} />
+      <button
+        className="primary"
+        type="button"
+        onClick={() => downloadCalendarEvent({ meeting, startsAt })}
+      >
+        Добавить в календарь
+      </button>
     </section>
   )
 }

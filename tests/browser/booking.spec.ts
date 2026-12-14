@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { ownerPassword } from '../../playwright.config'
 
 async function createMeetingType(owner: Page, title: string, durationMinutes: string) {
@@ -54,6 +55,13 @@ test('гость подтверждает встречу и выбирает н�
 
   try {
     await guest.goto(`${app}/kiriyk`)
+    await expect(guest.getByRole('button', { name: 'Добавить в календарь' })).toHaveCount(0)
+    const bookingStarts: string[] = []
+    guest.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/bookings' && request.method() === 'POST') {
+        bookingStarts.push((request.postDataJSON() as { startsAt: string }).startsAt)
+      }
+    })
     await selectMeetingType(guest, 'Длинная встреча')
     const days = guest.getByRole('button', { name: /есть свободное время/ })
     await expect(days).toHaveCount(14)
@@ -63,23 +71,58 @@ test('гость подтверждает встречу и выбирает н�
     await selectMeetingType(guest, 'Короткая встреча')
     await expect(guest.getByRole('button', { name: dayName, pressed: true })).toBeVisible()
     await expect(guest.getByRole('button', { name: '19:30', exact: true })).toBeVisible()
-    await selectMeetingType(guest, 'Длинная встреча')
-    await guest.getByRole('button', { name: '10:00', exact: true }).click()
+    await guest.getByRole('button', { name: '15:00', exact: true }).click()
     await enterContact(guest, 'Первый Гость', 'first@example.com')
     await guest.getByRole('button', { name: 'Изменить время' }).click()
-    const previousStart = guest.getByRole('button', { name: '10:00', exact: true, pressed: true })
+    const previousStart = guest.getByRole('button', {
+      name: '15:00',
+      exact: true,
+      pressed: true,
+    })
     await previousStart.click()
     await expect(guest.getByRole('textbox', { name: 'Имя' })).toHaveValue('Первый Гость')
     await expect(guest.getByRole('textbox', { name: 'Email' })).toHaveValue('first@example.com')
+    await expect(guest.getByRole('button', { name: 'Добавить в календарь' })).toHaveCount(0)
 
     await otherGuest.goto(`${app}/kiriyk`)
-    await selectMeetingType(otherGuest, 'Короткая встреча')
+    await selectMeetingType(otherGuest, 'Длинная встреча')
     await otherGuest.getByRole('button', { name: dayName, exact: true }).click()
-    await otherGuest.getByRole('button', { name: '10:30', exact: true }).click()
+    await otherGuest.getByRole('button', { name: '15:00', exact: true }).click()
     await enterContact(otherGuest, 'Второй Гость', 'second@example.com')
 
     expect((await submitBooking(guest)).status()).toBe(201)
     await expect(guest.getByRole('heading', { name: 'Вы записаны' })).toBeVisible()
+    await expect(guest.getByRole('button', { name: 'Добавить в календарь' })).toBeVisible()
+    expect(bookingStarts).toHaveLength(1)
+
+    for (let downloadNumber = 0; downloadNumber < 2; downloadNumber += 1) {
+      const [download] = await Promise.all([
+        guest.waitForEvent('download'),
+        guest.getByRole('button', { name: 'Добавить в календарь' }).click(),
+      ])
+      expect(download.suggestedFilename()).toMatch(/\.ics$/)
+      const ics = await readFile(await download.path(), 'utf8')
+      expect(ics.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
+      expect(ics).toContain('SUMMARY:Короткая встреча')
+
+      const expectedStart = new Date(bookingStarts[0])
+      const expectedEnd = new Date(expectedStart.getTime() + 30 * 60 * 1000)
+      const toIcsUtc = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('.000Z', 'Z')
+      expect(
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Europe/Moscow',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(expectedStart),
+      ).toBe('15:00')
+      expect(expectedStart.toISOString()).toContain('T12:00:00')
+      expect(expectedEnd.toISOString()).toContain('T12:30:00')
+      expect(ics).toContain(`DTSTART:${toIcsUtc(expectedStart)}`)
+      expect(ics).toContain(`DTEND:${toIcsUtc(expectedEnd)}`)
+      expect(ics.match(/^END:VEVENT$/gm)).toHaveLength(1)
+    }
+    expect(bookingStarts).toHaveLength(1)
 
     const conflict = await submitBooking(otherGuest)
     expect(conflict.status()).toBe(409)
@@ -87,9 +130,9 @@ test('гость подтверждает встречу и выбирает н�
     await expect(otherGuest.getByRole('alert')).toHaveText('Это время уже занято. Выберите другое')
     await expect(otherGuest.getByRole('heading', { name: 'Выберите дату и время' })).toBeFocused()
 
-    const available = otherGuest.getByRole('button', { name: '11:00', exact: true })
+    const available = otherGuest.getByRole('button', { name: '15:30', exact: true })
     await expect(available).toBeVisible()
-    await expect(otherGuest.getByRole('button', { name: '10:30', exact: true })).toHaveCount(0)
+    await expect(otherGuest.getByRole('button', { name: '15:00', exact: true })).toHaveCount(0)
     await available.click()
     await expect(otherGuest.getByRole('textbox', { name: 'Имя' })).toHaveValue('Второй Гость')
     await expect(otherGuest.getByRole('textbox', { name: 'Email' })).toHaveValue(
@@ -108,9 +151,9 @@ test('гость подтверждает встречу и выбирает н�
     await owner.getByRole('button', { name: 'Предстоящие встречи' }).click()
     const bookings = owner.locator('.upcoming-bookings').getByRole('listitem')
     await expect(bookings).toHaveCount(2)
-    await expect(bookings.nth(0)).toContainText('Длинная встреча')
+    await expect(bookings.nth(0)).toContainText('Короткая встреча')
     await expect(bookings.nth(0)).toContainText('first@example.com')
-    await expect(bookings.nth(1)).toContainText('Короткая встреча')
+    await expect(bookings.nth(1)).toContainText('Длинная встреча')
     await expect(bookings.nth(1)).toContainText('second@example.com')
   } finally {
     await Promise.all([guest.close(), otherGuest.close()])
