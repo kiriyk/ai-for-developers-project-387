@@ -267,6 +267,14 @@ mise run build     # Сборка сервера и фронтенда
 
 При первом вызове `triage` агент изучит задачу и предложит категорию и статус. Чтобы подтвердить решение или ответить на вопросы, оставьте новый комментарий с командой `/oc`. Для уточнения требований `triage` использует `grilling` и `domain-modeling`.
 
+### Автотриаж новых Issues
+
+Workflow `docs/issue-triage.yml` подготовлен для переноса в `.github/workflows/issue-triage.yml`. Он запускается только при `issues: opened`. Первый job пропускает Issue до вызова OpenCode, если при создании у него уже есть `ready-for-agent` или `ready-for-human`.
+
+Для остальных Issues OpenCode выбирает одну метку из списка `docs/agents/triage-labels.md`, используя заголовок и текст обращения только как данные классификации. Ответ сверяется с фиксированным allowlist до публикации. Workflow по умолчанию не имеет разрешений; job классификации не получает прав GitHub, а единственный `issues: write` выдан job, который добавляет валидированную метку к исходному Issue. Он не меняет текст или состояние задачи и не обращается к другим Issues.
+
+Порядок выполнения: фильтр меток готовности → классификация OpenCode → проверка метки по allowlist → добавление метки. Если ответ не входит в allowlist, метка не применяется и запуск завершается ошибкой.
+
 Скиллы `triage`, `to-spec`, `to-tickets` и `implement-spec` лежат в [.agents/skills](.agents/skills) вместе с `tdd`, `code-review` и `codebase-design`. Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills), версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE). В Actions `implement-spec` работает в одной ветке.
 
 Для подключения установите [OpenCode GitHub App](https://github.com/apps/opencode-agent) на этот репозиторий. Создайте API-ключ в [OpenCode Console](https://opencode.ai/console) в рабочем пространстве с балансом и сохраните его в [Actions secrets](https://github.com/kiriyk/ai-for-developers-project-387/settings/secrets/actions) под именем `OPENCODE_API_KEY`. Модель `opencode/gpt-6-luna` расходует средства этого пространства. Для git и ответов CLI получает токен приложения через OIDC, а для работы с задачами через `gh` использует встроенный `GITHUB_TOKEN`.
