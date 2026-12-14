@@ -128,7 +128,7 @@ jobs:
             exit 0
           fi
           : "${REVIEW:?OpenCode review is missing}"
-          printf 'Авторевью SHA `%s`. [Логи](%s/%s/actions/runs/%s).\n\n%s\n' \
+          printf "Авторевью SHA \`%s\`. [Логи](%s/%s/actions/runs/%s).\n\n%s\n" \
             "$HEAD_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$REVIEW" \
             > "$RUNNER_TEMP/opencode-review.md"
           gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/opencode-review.md"

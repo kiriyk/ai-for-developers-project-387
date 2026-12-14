@@ -227,7 +227,7 @@ jobs:
             SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.sha)
           fi
           log="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          printf 'Нужен человек — `%s`. SHA `%s`. [Логи запуска](%s).\n' \
+          printf "Нужен человек — \`%s\`. SHA \`%s\`. [Логи запуска](%s).\n" \
             "$REASON" "$SHA" "$log" > "$RUNNER_TEMP/opencode-status.md"
           cat "$RUNNER_TEMP/opencode-status.md" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$IS_PR" == true ]]; then
