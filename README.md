@@ -256,30 +256,81 @@ mise run build     # Сборка сервера и фронтенда
 
 [Воркфлоу OpenCode](.github/workflows/opencode.yml) отвечает на вопросы, публикует спецификации и задачи в [GitHub Issues](https://github.com/kiriyk/ai-for-developers-project-387/issues) и по просьбе меняет код. Ответ появится в обсуждении. Изменения из issue попадут в новый PR, из PR — в его ветку. Логи доступны в [Actions → OpenCode](https://github.com/kiriyk/ai-for-developers-project-387/actions/workflows/opencode.yml).
 
-Начните новый комментарий с `/oc` или `/opencode` (mentions). Подойдут обсуждение issue или PR (`issue_comment`) и комментарий к строке diff (`pull_request_review_comment`). Обрабатываются только события `created` от пользователей с правом записи. Боты, правки комментариев и PR из форков пропускаются.
+Начните новый комментарий с `/oc` или `/opencode`. Воркфлоу принимает
+`created` для `issue_comment` и `pull_request_review_comment`. Команды
+принимаются от владельца репозитория. Из построчного комментария агент
+получает путь, строку и контекст diff. PR из форков пропускаются.
 
 ```text
 /oc explain this issue
-/oc Запусти скилл triage для этого issue
 /oc Прочитай docs/agents/ и AGENTS.md. Назови репозиторий трекера, доступные скиллы и команду всех проверок.
 /opencode Запусти скилл to-spec по обсуждению этой задачи.
 ```
 
-При первом вызове `triage` агент изучит задачу и предложит категорию и статус. Чтобы подтвердить решение или ответить на вопросы, оставьте новый комментарий с командой `/oc`. Для уточнения требований `triage` использует `grilling` и `domain-modeling`.
+В [Actions secrets](https://github.com/kiriyk/ai-for-developers-project-387/settings/secrets/actions)
+укажите два секрета.
+
+- `OPENCODE_API_KEY` — ключ для Actions из [OpenCode Console](https://opencode.ai/console).
+  При доступе через Хекслет выберите пространство Hexlet Students. Если CLI
+  сообщает `Reconnect OpenCode Console to continue`, выпустите новый ключ.
+- `AGENT_GITHUB_TOKEN` — fine-grained PAT с коротким сроком действия для этого
+  репозитория. Выдайте `Contents: Read and write` и `Pull requests: Read and write`.
+
+Раннер ставит OpenCode CLI 2.5.1 на Node 24 и запускает `opencode run`
+с моделью `opencode/deepseek-v4.1-flash`. Скиллы `triage`, `to-spec`,
+`to-tickets` и `implement-spec` загружаются из [.agents/skills](.agents/skills).
+Они сохранены в репозитории вместе с `grilling`, `tdd` и `code-review`.
+Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills),
+версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE).
+
+Комментарии и Issues публикуются через `GITHUB_TOKEN`. Push ветки и создание
+PR идут через `AGENT_GITHUB_TOKEN` от имени владельца, поэтому проверки запускаются сами.
+Вопросы агента для интерактивного терминала отключены. Для подтверждения
+решения оставьте новый комментарий с командой `/oc`.
 
 ### Автотриаж новых Issues
 
-Workflow `.github/workflows/issue-triage.yml` запускается только при `issues: opened`. Первый job пропускает Issue до вызова OpenCode, если при создании у него уже есть `ready-for-agent` или `ready-for-human`.
+[Автотриаж](.github/workflows/issue-triage.yml) запускается при `issues: opened`
+и пропускает задачи с `ready-for-agent` или `ready-for-human`. OpenCode
+выбирает одну метку из списка в [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+Воркфлоу проверяет ответ по этому списку и отдельным заданием применяет
+метку к исходной задаче. Журнал в [Actions → Issue triage](https://github.com/kiriyk/ai-for-developers-project-387/actions/workflows/issue-triage.yml).
 
-Для остальных Issues OpenCode выбирает одну метку из списка `docs/agents/triage-labels.md`, используя заголовок и текст обращения только как данные классификации. Ответ сверяется с фиксированным allowlist до публикации. Workflow по умолчанию не имеет разрешений; job классификации не получает прав GitHub, а единственный `issues: write` выдан job, который добавляет валидированную метку к исходному Issue. Он не меняет текст или состояние задачи и не обращается к другим Issues.
+### Авторевью и браузерная проверка
 
-Порядок выполнения: фильтр меток готовности → классификация OpenCode → проверка метки по allowlist → добавление метки. Если ответ не входит в allowlist, метка не применяется и запуск завершается ошибкой.
+[OpenCode review](.github/workflows/opencode-review.yml) запускается при
+открытии, обновлении, переоткрытии и готовности PR владельца из ветки
+этого репозитория. Новый запуск отменяет устаревшее ревью. Ревьюер за
+12 минут сверяет PR со спецификацией, согласованием, diff, предыдущими
+замечаниями, доступными результатами CI и правилами из [REVIEW.md](REVIEW.md).
+У него есть права на чтение. Отдельное задание публикует комментарий
+с проверенным SHA. Прогоны в [Actions → OpenCode review](https://github.com/kiriyk/ai-for-developers-project-387/actions/workflows/opencode-review.yml).
 
-Скиллы `triage`, `to-spec`, `to-tickets` и `implement-spec` лежат в [.agents/skills](.agents/skills) вместе с `tdd`, `code-review` и `codebase-design`. Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills), версия 1.3.2, [лицензия MIT](.agents/skills/LICENSE). В Actions `implement-spec` работает в одной ветке.
+В [Checks](.github/workflows/check.yml) задание `check` запускает тесты
+и линтеры, а `browser` собирает и запускает приложение из точного head SHA.
+Откройте артефакт `browser-<sha>-<attempt>` и сверьте SHA в `result.txt`
+с текущим head PR. Рядом лежат Playwright traces, в том числе успешных сценариев.
+Открыть trace локально можно командой `npm exec -- playwright show-trace <trace.zip>`.
 
-Для подключения установите [OpenCode GitHub App](https://github.com/apps/opencode-agent) на этот репозиторий. Создайте API-ключ в [OpenCode Console](https://opencode.ai/console) в рабочем пространстве с балансом и сохраните его в [Actions secrets](https://github.com/kiriyk/ai-for-developers-project-387/settings/secrets/actions) под именем `OPENCODE_API_KEY`. Модель `opencode/gpt-6-luna` расходует средства этого пространства. Для git и ответов CLI получает токен приложения через OIDC, а для работы с задачами через `gh` использует встроенный `GITHUB_TOKEN`.
+Перед мержем владелец сверяет результаты `check` и `browser`, разбирает
+замечания ревью и фиксирует решение в PR. Для обязательных проверок `main`
+укажите оба задания в GitHub Rulesets. Используйте Conventional Commits
+и при squash merge проверьте итоговое сообщение.
 
-Воркфлоу запускает `opencode github run` напрямую из CLI 1.19.6 с проверкой SHA-256. Проверка доступа ограничена двумя минутами, работа агента — 30 минутами. Для одного номера issue или PR одновременно работает один агент. Остановить запуск можно в Actions через **Cancel workflow**, отключить новые — через **Disable workflow**.
+### Бюджет команд в PR
+
+Общий и построчный комментарии используют один лимит — 3 попытки на PR.
+Проверка идёт до установки и запуска модели, по истории OpenCode в Actions.
+Отменённые и неуспешные прогоны, тайм-ауты и Re-run входят в счётчик.
+Изменение комментария и результаты авторевью его не меняют. Если четвёртая
+попытка заблокирована, в PR появится отчёт `limit_exhausted` с SHA и логом.
+При сбое возможны также `timeout`, `infra` и `agent_failed`. Следующее
+действие выбирает владелец. Счётчик опирается на сохранённую историю и
+конфигурацию воркфлоу. Новый PR получает собственный бюджет.
+
+Для одного номера issue или PR одновременно работает один интерактивный
+агент. Вызов модели ограничен 20 минутами. Остановить запуск можно в Actions
+через **Cancel workflow**, отключить новые — через **Disable workflow**.
 
 ## Релизы
 
