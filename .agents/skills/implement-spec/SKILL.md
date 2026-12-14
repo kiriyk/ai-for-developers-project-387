@@ -14,12 +14,12 @@ The tickets are not a list of steps. They are a **task graph** with blocking rel
 
 ## GitHub Actions
 
-When running in GitHub Actions, use the branch prepared by OpenCode as the integration branch. Follow these steps instead of the local worktree procedure below:
+When running in GitHub Actions, use the branch prepared by the workflow as the integration branch. Follow these steps instead of the local worktree procedure below:
 
 1. Read the spec, tickets, blockers and discussion using the tracker instructions in AGENTS.md. Report missing approvals or external blockers and stop.
 2. Implement tickets in dependency order on the current branch using the `tdd` skill. Keep notes in memory. Do not create worktrees, switch branches, commit or push.
 3. Review the working changes against HEAD using `code-review`, fix findings and run `mise run check`. Report failures explicitly.
-4. Summarize the changes, checks and related issue numbers. Leave publication to OpenCode. Do not close issues before merge.
+4. Summarize the changes, checks and related issue numbers. Return to the invoking command for publication when explicitly requested. Do not close issues before merge.
 
 ## Local execution
 

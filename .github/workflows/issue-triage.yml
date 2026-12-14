@@ -37,28 +37,23 @@ jobs:
     outputs:
       label: ${{ steps.classify.outputs.label }}
     steps:
-      - name: Prepare isolated OpenCode workspace
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/issue-triage"
-          # shellcheck disable=SC2016
-          printf '%s\n' '{"$schema":"https://opencode.ai/config.json","permission":"deny"}' > "$RUNNER_TEMP/issue-triage/opencode.json"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
 
-      - name: Install OpenCode CLI
-        working-directory: ${{ runner.temp }}/issue-triage
-        run: |
-          set -euo pipefail
-          curl -fsSL https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-x64.tar.gz -o opencode.tar.gz
-          echo '47734e08968b30cc22a0bffb6d9feeed76ad4aa743213a12122040392d09a057  opencode.tar.gz' | sha256sum -c -
-          mkdir opencode-bin
-          tar -xzf opencode.tar.gz -C opencode-bin
-          echo "$RUNNER_TEMP/issue-triage/opencode-bin" >> "$GITHUB_PATH"
+      - name: Install OpenCode
+        timeout-minutes: 3
+        run: npm install --global @opencode/cli@2.5.1 # jactionlint ignore=adhoc-packages
+
+      - name: Prepare isolated OpenCode workspace
+        run: mkdir -p "$RUNNER_TEMP/issue-triage"
 
       - name: Classify issue using OpenCode
         id: classify
         working-directory: ${{ runner.temp }}/issue-triage
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"*","resource":"*","effect":"deny"}]}'
         run: |
           set -euo pipefail
           : "${OPENCODE_API_KEY:?Missing OPENCODE_API_KEY in Actions secrets}"
@@ -78,8 +73,13 @@ jobs:
             "\nIssue body (JSON string):\n" + ($body | tojson)
           ')
 
-          opencode run --model opencode/gpt-6-luna --format json "$prompt" > "$RUNNER_TEMP/issue-triage/response.jsonl"
-          label=$(jq -sr '[.[] | select(.type == "text") | .part.text] | join("") | gsub("^\\s+|\\s+$"; "")' "$RUNNER_TEMP/issue-triage/response.jsonl")
+          timeout -k 10s 5m opencode run --standalone --archived \
+            --model opencode/deepseek-v4.1-flash --format json "$prompt" \
+            < /dev/null > "$RUNNER_TEMP/issue-triage/response.jsonl"
+          label=$(jq -ers 'if any(.[]; .type == "error") then error("OpenCode reported an error")
+            else map(select(.type == "text") | .part.text) | last
+              | select(type == "string") | gsub("^\\s+|\\s+$"; "")
+            end' "$RUNNER_TEMP/issue-triage/response.jsonl")
           case "$label" in
             bug|enhancement|needs-triage|needs-info|ready-for-agent|ready-for-human|wontfix)
               echo "label=$label" >> "$GITHUB_OUTPUT"
