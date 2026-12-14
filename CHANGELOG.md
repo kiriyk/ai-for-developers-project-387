@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/kiriyk/ai-for-developers-project-387/compare/v1.1.1...v1.2.0) (2026-12-14)
+
+
+### Features
+
+* **agents:** add issue triage for OpenCode ([3ff6331](https://github.com/kiriyk/ai-for-developers-project-387/commit/3ff63317f4e97d14d47f3357a8bacb8acebd64cd))
+* **agents:** add issue triage for OpenCode ([bfeac00](https://github.com/kiriyk/ai-for-developers-project-387/commit/bfeac0063f1d133679d5550c91153cbf7524458c))
+
+
+### Bug Fixes
+
+* **ci:** lint issue triage from its workflow path ([1760703](https://github.com/kiriyk/ai-for-developers-project-387/commit/1760703d22c77a0b74d0ff6214726eb90b459651))
+
 ## [1.1.1](https://github.com/kiriyk/ai-for-developers-project-387/compare/v1.0.0...v1.1.1) (2026-12-13)
 
 
