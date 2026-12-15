@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/kiriyk/ai-for-developers-project-387/compare/v1.2.0...v1.3.0) (2026-12-15)
+
+
+### Features
+
+* **calendar:** include meeting description in ics export ([0471074](https://github.com/kiriyk/ai-for-developers-project-387/commit/0471074033fe70fe1def111beeae2caffdb8099d))
+
 ## [1.2.0](https://github.com/kiriyk/ai-for-developers-project-387/compare/v1.1.1...v1.2.0) (2026-12-14)
 
 
