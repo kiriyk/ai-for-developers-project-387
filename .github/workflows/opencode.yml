@@ -231,7 +231,7 @@ jobs:
             "$REASON" "$SHA" "$log" > "$RUNNER_TEMP/opencode-status.md"
           cat "$RUNNER_TEMP/opencode-status.md" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$IS_PR" == true ]]; then
-            gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/opencode-status.md"
+            gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/opencode-status.md"
           else
-            gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/opencode-status.md"
+            gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/opencode-status.md"
           fi
