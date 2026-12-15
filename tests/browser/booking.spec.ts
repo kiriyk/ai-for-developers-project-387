@@ -237,6 +237,18 @@ test('гость скачивает .ics с описанием типа встр
       const descriptions = unfolded.split('\r\n').filter((line) => line.startsWith('DESCRIPTION:'))
       expect(descriptions).toHaveLength(1)
       expect(ics).toContain('\r\n ')
+      const physicalLines = ics.split('\r\n')
+      const descriptionStart = physicalLines.findIndex((line) => line.startsWith('DESCRIPTION:'))
+      expect(descriptionStart).toBeGreaterThanOrEqual(0)
+      const descriptionLines = [physicalLines[descriptionStart]]
+      for (let lineIndex = descriptionStart + 1; lineIndex < physicalLines.length; lineIndex += 1) {
+        if (!/^[ \t]/.test(physicalLines[lineIndex])) break
+        descriptionLines.push(physicalLines[lineIndex])
+      }
+      expect(descriptionLines.length).toBeGreaterThan(1)
+      for (const line of descriptionLines) {
+        expect(Buffer.byteLength(line, 'utf8')).toBeLessThanOrEqual(75)
+      }
       expect(descriptions[0]).toBe(`DESCRIPTION:${escapedDescription}`)
       expect(decodeIcsText(descriptions[0].slice('DESCRIPTION:'.length))).toBe(description)
       expect(bookingStarts).toHaveLength(1)
