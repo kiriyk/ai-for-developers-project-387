@@ -83,7 +83,7 @@ jobs:
           : "${OPENCODE_API_KEY:?Missing OPENCODE_API_KEY in Actions secrets}"
           criteria=$(cat REVIEW.md)
           timeout -k 10s 12m opencode run --standalone --archived \
-            --model opencode/deepseek-v4.1-flash --agent plan --format json "
+            --model opencode/gpt-6-luna --agent plan --format json "
               Independently review PR #$PR_NUMBER in $GITHUB_REPOSITORY at $HEAD_SHA.
               Read AGENTS.md, the PR body, diff, and linked request, approved spec and tickets.
               Use gh pr view, gh pr diff, gh issue view, gh pr checks and gh run view.

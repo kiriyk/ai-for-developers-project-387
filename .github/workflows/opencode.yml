@@ -189,7 +189,7 @@ jobs:
           $context"
           status=0
           timeout -k 10s 20m opencode run --standalone --auto --archived \
-            --model opencode/deepseek-v4.1-flash --format json "$prompt" \
+            --model opencode/gpt-6-luna --format json "$prompt" \
             < /dev/null > "$RUNNER_TEMP/opencode.jsonl" || status=$?
           case "$status" in
             0) ;;
