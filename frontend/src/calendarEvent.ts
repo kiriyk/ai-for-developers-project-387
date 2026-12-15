@@ -38,6 +38,7 @@ function fileName(title: string) {
 export function downloadCalendarEvent({ meeting, startsAt }: ConfirmedBooking) {
   const start = new Date(startsAt)
   const end = new Date(start.getTime() + meeting.durationMinutes * 60_000)
+  const description = meeting.description?.trim()
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -50,6 +51,7 @@ export function downloadCalendarEvent({ meeting, startsAt }: ConfirmedBooking) {
     `DTSTART:${formatUtc(start)}`,
     `DTEND:${formatUtc(end)}`,
     `SUMMARY:${escapeText(meeting.title)}`,
+    ...(description ? [`DESCRIPTION:${escapeText(description)}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ]
