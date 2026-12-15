@@ -93,7 +93,7 @@ jobs:
           fi
 
           timeout -k 10s 5m opencode run --standalone --archived \
-            --model opencode/deepseek-v4.1-flash --format json "
+            --model opencode/gpt-6-luna --format json "
               Проверь публичную страницу записи Окошка по данным Lighthouse.
               Страница: $APP_URL
               Тип отчёта: $report_type
