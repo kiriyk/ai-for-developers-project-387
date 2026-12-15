@@ -1,0 +1,122 @@
+name: Scheduled Lighthouse audit
+
+on:
+  schedule:
+    - cron: '5 4 * * *'
+  workflow_dispatch:
+    inputs:
+      training:
+        description: Использовать учебный отчёт
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: scheduled-lighthouse-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+
+      - name: Install Lighthouse
+        run: npm install --global lighthouse@13.8.0 # jactionlint ignore=adhoc-packages
+
+      - name: Collect Lighthouse report
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          TRAINING: ${{ inputs.training }}
+        run: |
+          set -euo pipefail
+          : "${APP_URL:?Set APP_URL in repository variables}"
+          mkdir -p "$RUNNER_TEMP/lighthouse"
+          if [[ "$TRAINING" == 'true' ]]; then
+            jq -n --arg url "$APP_URL" '{
+              training: true,
+              requestedUrl: $url,
+              audits: {"largest-contentful-paint": {numericValue: 5200}}
+            }' > "$RUNNER_TEMP/lighthouse/report.json"
+            exit 0
+          fi
+          lighthouse "$APP_URL" \
+            --only-categories=performance \
+            --chrome-flags="--headless" \
+            --output=json \
+            --output-path="$RUNNER_TEMP/lighthouse/report.json"
+
+      - name: Upload Lighthouse report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-report
+          path: ${{ runner.temp }}/lighthouse/report.json
+          if-no-files-found: error
+
+      - name: Install OpenCode
+        run: npm install --global @opencode/cli@2.5.1 # jactionlint ignore=adhoc-packages
+
+      - name: Analyze Lighthouse report with OpenCode
+        working-directory: ${{ runner.temp }}/lighthouse
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_CONFIG_CONTENT: >-
+            {"permissions":[
+              {"action":"*","resource":"*","effect":"deny"},
+              {"action":"shell","resource":"gh issue list *","effect":"allow"},
+              {"action":"shell","resource":"gh issue create *","effect":"allow"}
+            ]}
+        run: |
+          set -euo pipefail
+          : "${OPENCODE_API_KEY:?Missing OPENCODE_API_KEY in Actions secrets}"
+
+          lcp_ms=$(jq -er '
+            select(.runtimeError == null)
+            | .audits["largest-contentful-paint"].numericValue
+            | numbers
+          ' report.json)
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          issue_title="Lighthouse: медленный LCP — $APP_URL"
+
+          report_type='Реальный замер Lighthouse.'
+          if [[ "$(jq -r '.training == true' report.json)" == 'true' ]]; then
+            report_type='Учебный синтетический отчёт. Дефект приложения не подтверждён.'
+            issue_title="[Учебное] $issue_title"
+          fi
+
+          timeout -k 10s 5m opencode run --standalone --archived \
+            --model opencode/gpt-6-luna --format json "
+              Проверь публичную страницу записи Окошка по данным Lighthouse.
+              Страница: $APP_URL
+              Тип отчёта: $report_type
+              Измеренный LCP: $lcp_ms мс
+              Ссылка на прогон и отчёт: $run_url
+              Если LCP не превышает 4000 мс, верни краткий вывод и заверши работу.
+              Иначе выполни команду:
+              gh issue list --repo $GITHUB_REPOSITORY --state all --limit 1000 --json title,url
+              Если найден issue с заголовком '$issue_title', верни его ссылку и заверши работу.
+              Если поиск завершился ошибкой, сообщи об ошибке и не создавай issue.
+              Если совпадения нет, создай ровно один issue через gh issue create
+              с --repo $GITHUB_REPOSITORY, заголовком '$issue_title' и заполненным --body.
+              В теле укажи страницу, измерение, предлагаемый первый шаг и ссылку на прогон.
+              Укажи тип отчёта в теле issue и в финальном выводе.
+              Сохрани заголовок issue без изменений. Указывай только причины, для которых есть данные.
+              В финальном ответе укажи вывод, ссылку на прогон и ссылку на issue, если он есть.
+            " < /dev/null > response.jsonl
+
+          summary=$(jq -ers '
+            if any(.[]; .type == "error") then error("OpenCode reported an error")
+            else map(select(.type == "text") | .part.text) | last
+              | select(type == "string" and test("\\S"))
+            end
+          ' response.jsonl)
+          printf '## Lighthouse\n\n%s\n\n[Прогон и отчёт](%s)\n' \
+            "$summary" "$run_url" >> "$GITHUB_STEP_SUMMARY"

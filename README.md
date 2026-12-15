@@ -277,7 +277,7 @@ mise run build     # Сборка сервера и фронтенда
   репозитория. Выдайте `Contents: Read and write` и `Pull requests: Read and write`.
 
 Раннер ставит OpenCode CLI 2.5.1 на Node 24 и запускает `opencode run`
-с моделью `opencode/deepseek-v4.1-flash`. Скиллы `triage`, `to-spec`,
+с моделью `opencode/gpt-6-luna`. Скиллы `triage`, `to-spec`,
 `to-tickets` и `implement-spec` загружаются из [.agents/skills](.agents/skills).
 Они сохранены в репозитории вместе с `grilling`, `tdd` и `code-review`.
 Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills),

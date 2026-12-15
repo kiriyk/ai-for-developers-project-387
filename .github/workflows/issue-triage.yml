@@ -74,7 +74,7 @@ jobs:
           ')
 
           timeout -k 10s 5m opencode run --standalone --archived \
-            --model opencode/deepseek-v4.1-flash --format json "$prompt" \
+            --model opencode/gpt-6-luna --format json "$prompt" \
             < /dev/null > "$RUNNER_TEMP/issue-triage/response.jsonl"
           label=$(jq -ers 'if any(.[]; .type == "error") then error("OpenCode reported an error")
             else map(select(.type == "text") | .part.text) | last
