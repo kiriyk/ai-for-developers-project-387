@@ -219,24 +219,28 @@ test('гость скачивает .ics с описанием типа встр
     await expect(guest.getByRole('heading', { name: 'Вы записаны' })).toBeVisible()
     expect(bookingStarts).toHaveLength(1)
 
-    const [download] = await Promise.all([
-      guest.waitForEvent('download'),
-      guest.getByRole('button', { name: 'Добавить в календарь' }).click(),
-    ])
-    const ics = await readFile(await download.path(), 'utf8')
-    expect(ics).toContain('SUMMARY:Встреча с описанием')
     const expectedStart = new Date(bookingStarts[0])
     const expectedEnd = new Date(expectedStart.getTime() + 30 * 60 * 1000)
-    expect(ics).toContain(`DTSTART:${toIcsUtc(expectedStart)}`)
-    expect(ics).toContain(`DTEND:${toIcsUtc(expectedEnd)}`)
-    const unfolded = unfoldIcs(ics)
-    expect(unfolded.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
-    const descriptions = unfolded.split('\r\n').filter((line) => line.startsWith('DESCRIPTION:'))
-    expect(descriptions).toHaveLength(1)
-    expect(ics).toContain('\r\n ')
-    expect(descriptions[0]).toBe(`DESCRIPTION:${escapedDescription}`)
-    expect(decodeIcsText(descriptions[0].slice('DESCRIPTION:'.length))).toBe(description)
-    expect(bookingStarts).toHaveLength(1)
+
+    for (let downloadNumber = 0; downloadNumber < 2; downloadNumber += 1) {
+      const [download] = await Promise.all([
+        guest.waitForEvent('download'),
+        guest.getByRole('button', { name: 'Добавить в календарь' }).click(),
+      ])
+      expect(download.suggestedFilename()).toMatch(/\.ics$/)
+      const ics = await readFile(await download.path(), 'utf8')
+      expect(ics).toContain('SUMMARY:Встреча с описанием')
+      expect(ics).toContain(`DTSTART:${toIcsUtc(expectedStart)}`)
+      expect(ics).toContain(`DTEND:${toIcsUtc(expectedEnd)}`)
+      const unfolded = unfoldIcs(ics)
+      expect(unfolded.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1)
+      const descriptions = unfolded.split('\r\n').filter((line) => line.startsWith('DESCRIPTION:'))
+      expect(descriptions).toHaveLength(1)
+      expect(ics).toContain('\r\n ')
+      expect(descriptions[0]).toBe(`DESCRIPTION:${escapedDescription}`)
+      expect(decodeIcsText(descriptions[0].slice('DESCRIPTION:'.length))).toBe(description)
+      expect(bookingStarts).toHaveLength(1)
+    }
   } finally {
     await guest.close()
   }
