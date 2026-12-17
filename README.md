@@ -277,7 +277,8 @@ mise run build     # Сборка сервера и фронтенда
   репозитория. Выдайте `Contents: Read and write` и `Pull requests: Read and write`.
 
 Раннер ставит OpenCode CLI 2.5.1 на Node 24 и запускает `opencode run`
-с моделью `opencode/gpt-6-luna`. Скиллы `triage`, `to-spec`,
+с моделью `opencode/gpt-6-luna`. Флаг `--share` не используется, поэтому ссылки
+на сессии не публикуются. Скиллы `triage`, `to-spec`,
 `to-tickets` и `implement-spec` загружаются из [.agents/skills](.agents/skills).
 Они сохранены в репозитории вместе с `grilling`, `tdd` и `code-review`.
 Источник — [Matt Pocock Skills](https://github.com/mattpocock/skills),
@@ -290,8 +291,9 @@ PR идут через `AGENT_GITHUB_TOKEN` от имени владельца, 
 
 ### Автотриаж новых Issues
 
-[Автотриаж](.github/workflows/issue-triage.yml) запускается при `issues: opened`
-и пропускает задачи с `ready-for-agent` или `ready-for-human`. OpenCode
+[Автотриаж](.github/workflows/issue-triage.yml) запускается при `issues: opened`,
+до вызова модели пропускает задачи от внешних авторов (не владельца репозитория)
+и задачи с `ready-for-agent` или `ready-for-human`. OpenCode
 выбирает одну метку из списка в [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 Воркфлоу проверяет ответ по этому списку и отдельным заданием применяет
 метку к исходной задаче. Журнал в [Actions → Issue triage](https://github.com/kiriyk/ai-for-developers-project-387/actions/workflows/issue-triage.yml).
@@ -336,7 +338,7 @@ PR идут через `AGENT_GITHUB_TOKEN` от имени владельца, 
 
 Настроил запуск агента по команде `/oc`, автоматическую разметку новых задач, ревью PR и регулярный аудит Lighthouse. Для автотриажа задал список разрешённых меток, а для ревью — критерии в `REVIEW.md`.
 
-Агент подготовил PR с автотриажем. На авторевью он заметил, что аудит может пропустить дубль из-за ограничения поиска в тысячу задач. В ручном учебном прогоне Lighthouse сохранился отчёт, а агент создал issue с замером и предложением, что проверить дальше. [PR с автотриажем](https://github.com/kiriyk/ai-for-developers-project-387/pull/13) · [Авторевью](https://github.com/kiriyk/ai-for-developers-project-387/pull/22#issuecomment-7741692382) · [Учебный issue](https://github.com/kiriyk/ai-for-developers-project-387/issues/24)
+Агент подготовил PR с автотриажем. На авторевью он заметил, что аудит может пропустить дубль из-за ограничения поиска в тысячу задач. В первом ручном учебном прогоне Lighthouse сохранился отчёт и появился issue с замером; при повторном ручном запуске с тем же учебным отчётом агент нашёл `#24` и завершил работу без нового issue. Отчёт `report.json` сохраняется в артефакте `lighthouse-report`, а итоговый вывод публикуется в разделе **Summary** на странице прогона. [PR с автотриажем](https://github.com/kiriyk/ai-for-developers-project-387/pull/13) · [Авторевью](https://github.com/kiriyk/ai-for-developers-project-387/pull/22#issuecomment-7741692382) · [Первый учебный прогон](https://github.com/kiriyk/ai-for-developers-project-387/actions/runs/49740547878) · [Повторный учебный прогон](https://github.com/kiriyk/ai-for-developers-project-387/actions/runs/50025916861) · [Учебный issue #24](https://github.com/kiriyk/ai-for-developers-project-387/issues/24)
 
 GitHub заблокировал push, потому что у приложения не было прав менять `.github/workflows`. Я уточнил задачу и попросил агента подготовить файл в `docs/`, чтобы перенести его при ревью. Авторевью дважды упиралось в тайм-аут, а после перехода на Luna завершилось и опубликовало комментарий. Я понял, что для таких задач стоит заранее оговаривать, что агент должен оставить после себя и как я смогу это проверить.
 
