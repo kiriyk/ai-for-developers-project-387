@@ -17,11 +17,19 @@ jobs:
     outputs:
       eligible: ${{ steps.check.outputs.eligible }}
     steps:
-      - name: Skip issues already ready for an agent or a human
+      - name: Check trusted author and readiness labels
         id: check
+        env:
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
-          if jq -e '.issue.labels | any(.[]; .name == "ready-for-agent" or .name == "ready-for-human")' "$GITHUB_EVENT_PATH" >/dev/null; then
+          if ! jq -e --arg owner "$REPOSITORY_OWNER" \
+            '.issue.user.type == "User" and .issue.user.login == $owner' \
+            "$GITHUB_EVENT_PATH" >/dev/null || [[ "$TRIGGERING_ACTOR" != "$REPOSITORY_OWNER" ]]; then
+            echo "Issue author is not the trusted repository owner; skipping OpenCode."
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+          elif jq -e '.issue.labels | any(.[]; .name == "ready-for-agent" or .name == "ready-for-human")' "$GITHUB_EVENT_PATH" >/dev/null; then
             echo "Issue already has a readiness label; skipping OpenCode."
             echo "eligible=false" >> "$GITHUB_OUTPUT"
           else
